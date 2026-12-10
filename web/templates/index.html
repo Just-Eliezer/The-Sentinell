@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SENTINELLE | Supervision</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}">
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">S</div>
+            <div>
+                <h2>SENTINELLE</h2>
+                <span>System Monitor</span>
+            </div>
+        </div>
+
+        <nav>
+            <a href="#" class="nav-link active">◈ Tableau de bord</a>
+            <a href="#resources" class="nav-link">▦ Ressources</a>
+            <a href="#processes" class="nav-link">▤ Processus</a>
+            <a href="#services" class="nav-link">◉ Services</a>
+            <a href="#alerts" class="nav-link">⚑ Alertes</a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span class="status-dot"></span>
+            Système de surveillance
+        </div>
+    </aside>
+
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">CENTRE DE SUPERVISION</p>
+                <h1>Tableau de bord</h1>
+                <p class="subtitle">Surveillance du système et du réseau</p>
+            </div>
+
+            <div class="system-info">
+                <span class="status-dot"></span>
+                <span id="hostname">Connexion...</span>
+            </div>
+        </header>
+
+
+        <section class="overview">
+            <div>
+                <h2>Vue générale</h2>
+                <p>État actuel des ressources système</p>
+            </div>
+
+            <div class="last-update">
+                Dernière actualisation :
+                <strong id="last-update">En attente...</strong>
+            </div>
+        </section>
+
+
+        <section class="resource-grid" id="resources">
+
+            <article class="metric-card">
+                <div class="metric-heading">
+                    <span>Processeur</span>
+                    <span class="metric-icon">CPU</span>
+                </div>
+                <h3 id="cpu-value">--%</h3>
+                <div class="progress-track">
+                    <div class="progress-bar" id="cpu-bar"></div>
+                </div>
+                <p id="cpu-detail">Chargement...</p>
+            </article>
+
+
+            <article class="metric-card">
+                <div class="metric-heading">
+                    <span>Mémoire RAM</span>
+                    <span class="metric-icon">RAM</span>
+                </div>
+                <h3 id="memory-value">--%</h3>
+                <div class="progress-track">
+                    <div class="progress-bar" id="memory-bar"></div>
+                </div>
+                <p id="memory-detail">Chargement...</p>
+            </article>
+
+
+            <article class="metric-card">
+                <div class="metric-heading">
+                    <span>Stockage</span>
+                    <span class="metric-icon">DISK</span>
+                </div>
+                <h3 id="disk-value">--%</h3>
+                <div class="progress-track">
+                    <div class="progress-bar" id="disk-bar"></div>
+                </div>
+                <p id="disk-detail">Chargement...</p>
+            </article>
+
+
+            <article class="metric-card">
+                <div class="metric-heading">
+                    <span>Processus actifs</span>
+                    <span class="metric-icon">PROC</span>
+                </div>
+                <h3 id="process-count">--</h3>
+                <p>Processus détectés sur le système</p>
+            </article>
+
+        </section>
+
+
+        <section class="two-columns">
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Réseau</h2>
+                        <p>Interfaces et connectivité</p>
+                    </div>
+                    <span id="internet-status" class="status-badge">--</span>
+                </div>
+
+                <div id="network-list" class="data-list">
+                    Chargement...
+                </div>
+            </article>
+
+
+            <article class="panel" id="services">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Services système</h2>
+                        <p>État des services surveillés</p>
+                    </div>
+                    <span id="service-count" class="count-badge">--</span>
+                </div>
+
+                <div id="service-list" class="data-list">
+                    Chargement...
+                </div>
+            </article>
+
+        </section>
+
+
+        <section class="panel" id="processes">
+            <div class="panel-heading">
+                <div>
+                    <h2>Processus principaux</h2>
+                    <p>Les cinq processus utilisant le plus de mémoire</p>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Processus</th>
+                            <th>PID</th>
+                            <th>Utilisateur</th>
+                            <th>CPU</th>
+                            <th>Mémoire</th>
+                            <th>État</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="process-table">
+                        <tr>
+                            <td colspan="6">Chargement...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+
+        <section class="panel alerts-panel" id="alerts">
+            <div class="panel-heading">
+                <div>
+                    <h2>Alertes de sécurité et système</h2>
+                    <p>Anomalies détectées par SENTINELLE</p>
+                </div>
+                <span id="alert-count" class="count-badge">0</span>
+            </div>
+
+            <div id="alert-list" class="data-list">
+                Chargement...
+            </div>
+        </section>
+
+
+        <footer>
+            SENTINELLE v1.0.0 · Supervision système et réseau
+        </footer>
+
+    </main>
+
+    <script src="{{ url_for('static', path='/js/dashboard.js') }}"></script>
+
+</body>
+</html>

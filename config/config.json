@@ -1,0 +1,20 @@
+{
+    "application": {
+        "name": "SENTINELLE",
+        "version": "1.0.0",
+        "environment": "development"
+    },
+    "monitoring": {
+        "cpu_threshold": 80,
+        "memory_threshold": 85,
+        "disk_threshold": 90,
+        "refresh_interval": 5
+    },
+    "services": [
+        "sshd",
+        "NetworkManager",
+        "postfix",
+        "firewalld",
+        "docker"
+    ]
+}
