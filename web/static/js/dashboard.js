@@ -2,37 +2,146 @@
 // SENTINELLE - JAVASCRIPT DU TABLEAU DE BORD
 // ==========================================
 
+const REFRESH_MS = 5000;
+const TIMEOUT_MS = 8000;
+const WARN = 70;
+const CRIT = 85;
+const HISTORY_SIZE = 60; // environ 5 minutes
 
-// Fonction pour récupérer les données de l'API
+const history = { cpu: [], memory: [], disk: [] };
+
+const byId = id => document.getElementById(id);
+const isNumber = value => typeof value === "number" && Number.isFinite(value);
+const percent = (value, digits = 1) =>
+    isNumber(value) ? value.toFixed(digits).replace(".", ",") + " %" : "–";
+
+const gigabytes = (used, total) =>
+    used.toLocaleString("fr-FR") + " Go utilisés sur " +
+    total.toLocaleString("fr-FR") + " Go";
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+function setText(id, text) {
+    const node = byId(id);
+    // N'écrit que si le texte change (évite les annonces répétées des lecteurs d'écran)
+    if (node.textContent !== String(text)) node.textContent = text;
+}
+
+
+// Boucle d'actualisation : la requête suivante attend la fin de la précédente
 async function loadDashboard() {
 
     try {
-        const response = await fetch("/api/dashboard");
+        const response = await fetch("/api/dashboard", {
+            cache: "no-store",
+            signal: AbortSignal.timeout(TIMEOUT_MS)
+        });
 
         if (!response.ok) {
-            throw new Error("Impossible de récupérer les données");
+            throw new Error("Réponse HTTP " + response.status);
         }
 
-        const data = await response.json();
-
-        // Mise à jour des différentes sections
-        updateSystem(data.resources, data.process_count);
-        updateNetwork(data.network);
-        updateServices(data.services);
-        updateProcesses(data.top_processes);
-        updateAlerts(data.alerts);
-
-        // Date de dernière actualisation
-        document.getElementById("last-update").textContent =
-            new Date().toLocaleTimeString("fr-FR");
+        render(await response.json());
 
     } catch (error) {
-
         console.error("Erreur SENTINELLE :", error);
+        document.body.classList.add("stale");
+        if (location.protocol === "file:") {
+            setVerdict("down", "Le serveur n'est pas lancé",
+                "Cette page est ouverte comme un simple fichier. Démarrez le serveur, puis ouvrez son adresse dans le navigateur.");
+        } else {
+            setVerdict("down", "Impossible de joindre le serveur",
+                "Aucune donnée à jour (" + error.message + "). Nouvelle tentative automatique.");
+        }
 
-        document.getElementById("last-update").textContent =
-            "Erreur de connexion";
+    } finally {
+        setTimeout(loadDashboard, REFRESH_MS);
     }
+}
+
+
+function render(data) {
+
+    document.body.classList.remove("stale");
+
+    // Chaque section est isolée : une donnée manquante ne bloque pas les autres
+    const failed = [];
+    const sections = [
+        ["ressources", () => updateSystem(data.resources, data.process_count)],
+        ["réseau", () => updateNetwork(data.network)],
+        ["services", () => updateServices(data.services)],
+        ["processus", () => updateProcesses(data.top_processes)],
+        ["alertes", () => updateAlerts(data.alerts)]
+    ];
+
+    sections.forEach(([label, update]) => {
+        try {
+            update();
+        } catch (error) {
+            console.error("Section " + label + " :", error);
+            failed.push(label);
+        }
+    });
+
+    updateVerdict(data, failed);
+    setText("last-update", new Date().toLocaleTimeString("fr-FR"));
+}
+
+
+// ==========================================
+// ETAT GLOBAL
+// ==========================================
+
+function setVerdict(level, title, detail) {
+    byId("overview").dataset.level = level;
+    setText("verdict-title", title);
+    setText("verdict-detail", detail);
+}
+
+function updateVerdict(data, failed) {
+
+    const issues = [];
+    let critical = false;
+
+    const resources = data.resources || {};
+
+    [["Processeur", resources.cpu],
+     ["Mémoire", resources.memory],
+     ["Stockage", resources.disk]].forEach(([label, item]) => {
+        const value = item?.usage_percent;
+        if (value >= WARN) issues.push(label + " à " + percent(value));
+        if (value >= CRIT) critical = true;
+    });
+
+    if (data.network && !data.network.internet_connected) {
+        issues.push("Internet hors ligne");
+        critical = true;
+    }
+
+    const stopped = (data.services || []).filter(s => !s.active).length;
+    if (stopped) issues.push(stopped + (stopped > 1 ? " services arrêtés" : " service arrêté"));
+
+    const alerts = (data.alerts || []).length;
+    if (alerts) issues.push(alerts + (alerts > 1 ? " alertes" : " alerte"));
+
+    if (failed.length) issues.push("Données indisponibles : " + failed.join(", "));
+
+    if (issues.length === 0) {
+        setVerdict("ok", "Le système fonctionne normalement",
+            "Aucune alerte, ressources sous les seuils.");
+        return;
+    }
+
+    setVerdict(
+        critical ? "crit" : "warn",
+        critical ? "Intervention nécessaire" : "Système à surveiller",
+        issues.join(", ") + "."
+    );
 }
 
 
@@ -42,73 +151,54 @@ async function loadDashboard() {
 
 function updateSystem(resources, processCount) {
 
-    const cpu = resources.cpu;
-    const memory = resources.memory;
-    const disk = resources.disk;
-    const system = resources.system;
+    const { cpu, memory, disk, system } = resources;
 
-    // CPU
-    document.getElementById("cpu-value").textContent =
-        cpu.usage_percent.toFixed(1) + "%";
-
-    document.getElementById("cpu-detail").textContent =
-        cpu.cores + " cœurs · " +
+    updateGauge("cpu", cpu.usage_percent);
+    setText("cpu-detail",
+        (cpu.cores ?? "?") + " cœurs, " +
         (cpu.frequency_mhz
-            ? cpu.frequency_mhz.toFixed(0) + " MHz"
-            : "Fréquence indisponible");
+            ? Math.round(cpu.frequency_mhz) + " MHz"
+            : "fréquence indisponible"));
 
-    updateProgress("cpu-bar", cpu.usage_percent);
+    updateGauge("memory", memory.usage_percent);
+    setText("memory-detail",
+        gigabytes(memory.used_gb, memory.total_gb));
 
+    updateGauge("disk", disk.usage_percent);
+    setText("disk-detail",
+        gigabytes(disk.used_gb, disk.total_gb));
 
-    // RAM
-    document.getElementById("memory-value").textContent =
-        memory.usage_percent.toFixed(1) + "%";
+    setText("process-count", processCount ?? "–");
 
-    document.getElementById("memory-detail").textContent =
-        memory.used_gb + " Go utilisés sur " +
-        memory.total_gb + " Go";
-
-    updateProgress("memory-bar", memory.usage_percent);
-
-
-    // DISQUE
-    document.getElementById("disk-value").textContent =
-        disk.usage_percent.toFixed(1) + "%";
-
-    document.getElementById("disk-detail").textContent =
-        disk.used_gb + " Go utilisés sur " +
-        disk.total_gb + " Go";
-
-    updateProgress("disk-bar", disk.usage_percent);
-
-
-    // PROCESSUS
-    document.getElementById("process-count").textContent =
-        processCount;
-
-
-    // INFORMATIONS SYSTEME
-    document.getElementById("hostname").textContent =
-        system.hostname + " · " + system.system;
+    setText("hostname", system.hostname + " (" + system.system + ")");
 }
 
 
-// Gestion des barres de progression
-function updateProgress(elementId, value) {
+function updateGauge(name, value) {
 
-    const bar = document.getElementById(elementId);
+    setText(name + "-value", percent(value));
 
-    const percentage = Math.min(100, Math.max(0, value));
+    if (!isNumber(value)) return;
 
-    bar.style.width = percentage + "%";
+    const clamped = Math.min(100, Math.max(0, value));
+    const bar = byId(name + "-bar");
 
-    if (percentage >= 85) {
-        bar.style.background = "#fb7185";
-    } else if (percentage >= 70) {
-        bar.style.background = "#fbbf24";
-    } else {
-        bar.style.background = "#38bdf8";
-    }
+    bar.style.width = clamped + "%";
+    bar.closest(".gauge").dataset.level =
+        clamped >= CRIT ? "crit" : clamped >= WARN ? "warn" : "ok";
+
+    // Courbe d'historique
+    const points = history[name];
+    points.push(clamped);
+    if (points.length > HISTORY_SIZE) points.shift();
+
+    const step = 120 / (HISTORY_SIZE - 1);
+    const start = HISTORY_SIZE - points.length;
+
+    byId(name + "-spark").querySelector("polyline").setAttribute("points",
+        points.map((v, i) =>
+            ((start + i) * step).toFixed(1) + "," + (39 - v * 0.38).toFixed(1)
+        ).join(" "));
 }
 
 
@@ -118,44 +208,17 @@ function updateProgress(elementId, value) {
 
 function updateNetwork(network) {
 
-    const container = document.getElementById("network-list");
-    const internetStatus = document.getElementById("internet-status");
+    const status = byId("internet-status");
+    status.textContent = network.internet_connected ? "Internet connecté" : "Hors ligne";
+    status.className = "state " +
+        (network.internet_connected ? "state-active" : "state-inactive");
 
-    internetStatus.textContent =
-        network.internet_connected ? "CONNECTÉ" : "HORS LIGNE";
-
-    internetStatus.className =
-        network.internet_connected
-            ? "status-badge state-active"
-            : "status-badge state-inactive";
-
-
-    container.innerHTML = "";
-
-    network.interfaces.forEach(interfaceInfo => {
-
-        const row = document.createElement("div");
-        row.className = "data-row";
-
-        const name = document.createElement("span");
-        name.textContent = interfaceInfo.name;
-
-        const details = document.createElement("small");
-        details.textContent =
-            interfaceInfo.ipv4 || "Pas d'adresse IPv4";
-
-        const status = document.createElement("span");
-        status.className = interfaceInfo.is_up
-            ? "state state-active"
-            : "state state-inactive";
-
-        status.textContent = interfaceInfo.is_up
-            ? "ACTIVE"
-            : "INACTIVE";
-
-        row.append(name, details, status);
-        container.appendChild(row);
-    });
+    fillList("network-list", network.interfaces, "Aucune interface détectée.", item => [
+        element("span", item.name, "name"),
+        element("small", item.ipv4 || "Sans IPv4"),
+        element("span", item.is_up ? "Active" : "Inactive",
+            "state " + (item.is_up ? "state-active" : "state-inactive"))
+    ]);
 }
 
 
@@ -165,36 +228,27 @@ function updateNetwork(network) {
 
 function updateServices(services) {
 
-    const container = document.getElementById("service-list");
+    const active = services.filter(s => s.active).length;
+    setText("service-count", active + " sur " + services.length + " actifs");
 
-    const activeCount = services.filter(
-        service => service.active
-    ).length;
+    fillList("service-list", services, "Aucun service surveillé.", service => [
+        element("span", service.name, "name"),
+        element("span", service.status || "inconnu",
+            "state " + (service.active ? "state-active" : "state-inactive"))
+    ]);
+}
 
-    document.getElementById("service-count").textContent =
-        activeCount + " / " + services.length + " actifs";
 
+function fillList(id, items, emptyMessage, buildCells) {
 
-    container.innerHTML = "";
-
-    services.forEach(service => {
-
-        const row = document.createElement("div");
-        row.className = "data-row";
-
-        const name = document.createElement("span");
-        name.textContent = service.name;
-
-        const status = document.createElement("span");
-        status.className = service.active
-            ? "state state-active"
-            : "state state-inactive";
-
-        status.textContent = service.status.toUpperCase();
-
-        row.append(name, status);
-        container.appendChild(row);
+    const rows = items.map(item => {
+        const row = element("li");
+        row.append(...buildCells(item));
+        return row;
     });
+
+    byId(id).replaceChildren(
+        ...(rows.length ? rows : [element("li", emptyMessage)]));
 }
 
 
@@ -204,33 +258,28 @@ function updateServices(services) {
 
 function updateProcesses(processes) {
 
-    const table = document.getElementById("process-table");
-
-    table.innerHTML = "";
-
-    processes.forEach(process => {
-
-        const row = document.createElement("tr");
-
-        const values = [
-            process.name,
-            process.pid,
-            process.username,
-            process.cpu_percent.toFixed(1) + "%",
-            process.memory_percent.toFixed(2) + "%",
-            process.status
-        ];
-
-        values.forEach(value => {
-
-            const cell = document.createElement("td");
-            cell.textContent = value;
-
-            row.appendChild(cell);
-        });
-
-        table.appendChild(row);
+    const rows = processes.map(proc => {
+        const row = element("tr");
+        row.append(
+            element("td", proc.name || "–"),
+            element("td", proc.pid ?? "–", "num"),
+            element("td", proc.username || "–"),
+            element("td", percent(proc.cpu_percent), "num"),
+            element("td", percent(proc.memory_percent, 2), "num"),
+            element("td", proc.status || "–")
+        );
+        return row;
     });
+
+    if (!rows.length) {
+        const cell = element("td", "Aucun processus à afficher.");
+        cell.colSpan = 6;
+        const row = element("tr");
+        row.append(cell);
+        rows.push(row);
+    }
+
+    byId("process-table").replaceChildren(...rows);
 }
 
 
@@ -240,50 +289,33 @@ function updateProcesses(processes) {
 
 function updateAlerts(alerts) {
 
-    const container = document.getElementById("alert-list");
+    setText("alert-count",
+        alerts.length + (alerts.length > 1 ? " actives" : " active"));
 
-    document.getElementById("alert-count").textContent =
-        alerts.length;
-
-
-    container.innerHTML = "";
-
-    if (alerts.length === 0) {
-
-        const message = document.createElement("div");
-        message.className = "no-alert";
-        message.textContent = "Aucune anomalie détectée.";
-
-        container.appendChild(message);
-
-        return;
-    }
-
-
-    alerts.forEach(alert => {
-
-        const item = document.createElement("div");
-        item.className = "alert-item";
-
-        const title = document.createElement("strong");
-        title.textContent = alert.type + " · " +
-            (alert.name || "ALERTE");
-
-        const description = document.createElement("p");
-        description.textContent = alert.message;
-
-        item.append(title, description);
-        container.appendChild(item);
+    const items = alerts.map(alert => {
+        const item = element("div", undefined, "alert-item");
+        item.append(
+            element("strong",
+                [alert.type, alert.name].filter(Boolean).join(" : ") || "Alerte"),
+            element("p", alert.message || "")
+        );
+        return item;
     });
+
+    byId("alert-list").replaceChildren(
+        ...(items.length ? items : [element("p", "Aucune anomalie détectée.", "empty")]));
 }
 
 
 // ==========================================
-// DEMARRAGE AUTOMATIQUE
+// NAVIGATION ET DEMARRAGE
 // ==========================================
 
-// Première récupération
-loadDashboard();
+document.querySelectorAll(".nav-link").forEach(link => {
+    link.addEventListener("click", () => {
+        document.querySelector(".nav-link.active")?.classList.remove("active");
+        link.classList.add("active");
+    });
+});
 
-// Actualisation toutes les 5 secondes
-setInterval(loadDashboard, 5000);
+loadDashboard();

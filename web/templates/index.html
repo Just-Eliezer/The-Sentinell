@@ -3,203 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>SENTINELLE | Supervision</title>
-
+    <title>Sentinelle | Supervision</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}">
 </head>
 
 <body>
 
-    <aside class="sidebar">
+    <header class="appbar">
         <div class="brand">
-            <div class="brand-icon">S</div>
-            <div>
-                <h2>SENTINELLE</h2>
-                <span>System Monitor</span>
-            </div>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6c0 5 3.800 8.600 9 10 5.200-1.400 9-5 9-10V6z"/><path d="M7 12h3l1.500-3 2 6 1.500-3h2"/></svg>
+            <span>Sentinelle</span>
         </div>
 
-        <nav>
-            <a href="#" class="nav-link active">◈ Tableau de bord</a>
-            <a href="#resources" class="nav-link">▦ Ressources</a>
-            <a href="#processes" class="nav-link">▤ Processus</a>
-            <a href="#services" class="nav-link">◉ Services</a>
-            <a href="#alerts" class="nav-link">⚑ Alertes</a>
+        <nav aria-label="Sections">
+            <a href="#overview" class="nav-link active">Tableau de bord</a>
+            <a href="#resources" class="nav-link">Ressources</a>
+            <a href="#alerts" class="nav-link">Alertes</a>
+            <a href="#processes" class="nav-link">Processus</a>
+            <a href="#network" class="nav-link">Réseau</a>
+            <a href="#services" class="nav-link">Services</a>
         </nav>
 
-        <div class="sidebar-footer">
-            <span class="status-dot"></span>
-            Système de surveillance
-        </div>
-    </aside>
+        <div class="host" id="hostname">Connexion…</div>
+    </header>
 
+    <main>
 
-    <main class="main-content">
-
-        <header class="topbar">
-            <div>
-                <p class="eyebrow">CENTRE DE SUPERVISION</p>
-                <h1>Tableau de bord</h1>
-                <p class="subtitle">Surveillance du système et du réseau</p>
+        <section class="verdict" id="overview" data-level="pending">
+            <div aria-live="polite">
+                <h1 id="verdict-title">Lecture de l'état du système…</h1>
+                <p id="verdict-detail">En attente de la première mesure.</p>
             </div>
-
-            <div class="system-info">
-                <span class="status-dot"></span>
-                <span id="hostname">Connexion...</span>
-            </div>
-        </header>
-
-
-        <section class="overview">
-            <div>
-                <h2>Vue générale</h2>
-                <p>État actuel des ressources système</p>
-            </div>
-
-            <div class="last-update">
-                Dernière actualisation :
-                <strong id="last-update">En attente...</strong>
-            </div>
+            <p class="last-update">Dernière actualisation <strong id="last-update">en attente</strong></p>
         </section>
 
 
-        <section class="resource-grid" id="resources">
+        <section class="resources" id="resources" aria-label="Ressources">
 
-            <article class="metric-card">
-                <div class="metric-heading">
-                    <span>Processeur</span>
-                    <span class="metric-icon">CPU</span>
-                </div>
-                <h3 id="cpu-value">--%</h3>
-                <div class="progress-track">
-                    <div class="progress-bar" id="cpu-bar"></div>
-                </div>
-                <p id="cpu-detail">Chargement...</p>
+            <article class="gauge">
+                <h2>Processeur</h2>
+                <p class="value" id="cpu-value">–</p>
+                <svg class="spark" id="cpu-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><polyline></polyline></svg>
+                <div class="track"><div class="bar" id="cpu-bar"></div></div>
+                <p class="detail" id="cpu-detail">Chargement…</p>
             </article>
 
-
-            <article class="metric-card">
-                <div class="metric-heading">
-                    <span>Mémoire RAM</span>
-                    <span class="metric-icon">RAM</span>
-                </div>
-                <h3 id="memory-value">--%</h3>
-                <div class="progress-track">
-                    <div class="progress-bar" id="memory-bar"></div>
-                </div>
-                <p id="memory-detail">Chargement...</p>
+            <article class="gauge">
+                <h2>Mémoire vive</h2>
+                <p class="value" id="memory-value">–</p>
+                <svg class="spark" id="memory-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><polyline></polyline></svg>
+                <div class="track"><div class="bar" id="memory-bar"></div></div>
+                <p class="detail" id="memory-detail">Chargement…</p>
             </article>
 
-
-            <article class="metric-card">
-                <div class="metric-heading">
-                    <span>Stockage</span>
-                    <span class="metric-icon">DISK</span>
-                </div>
-                <h3 id="disk-value">--%</h3>
-                <div class="progress-track">
-                    <div class="progress-bar" id="disk-bar"></div>
-                </div>
-                <p id="disk-detail">Chargement...</p>
+            <article class="gauge">
+                <h2>Stockage</h2>
+                <p class="value" id="disk-value">–</p>
+                <svg class="spark" id="disk-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><polyline></polyline></svg>
+                <div class="track"><div class="bar" id="disk-bar"></div></div>
+                <p class="detail" id="disk-detail">Chargement…</p>
             </article>
 
-
-            <article class="metric-card">
-                <div class="metric-heading">
-                    <span>Processus actifs</span>
-                    <span class="metric-icon">PROC</span>
-                </div>
-                <h3 id="process-count">--</h3>
-                <p>Processus détectés sur le système</p>
+            <article class="gauge">
+                <h2>Processus actifs</h2>
+                <p class="value" id="process-count">–</p>
+                <p class="detail">Détectés sur le système</p>
             </article>
 
         </section>
 
 
-        <section class="two-columns">
+        <section class="block" id="alerts">
+            <div class="block-head">
+                <h2>Alertes</h2>
+                <span class="count" id="alert-count">0</span>
+            </div>
+            <div id="alert-list"><p class="empty">Chargement…</p></div>
+        </section>
 
-            <article class="panel">
-                <div class="panel-heading">
-                    <div>
+
+        <div class="columns">
+
+            <section class="block" id="processes">
+                <div class="block-head">
+                    <h2>Processus les plus gourmands en mémoire</h2>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Processus</th>
+                                <th class="num">PID</th>
+                                <th>Utilisateur</th>
+                                <th class="num">CPU</th>
+                                <th class="num">Mémoire</th>
+                                <th>État</th>
+                            </tr>
+                        </thead>
+                        <tbody id="process-table">
+                            <tr><td colspan="6">Chargement…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="side">
+                <section class="block" id="network">
+                    <div class="block-head">
                         <h2>Réseau</h2>
-                        <p>Interfaces et connectivité</p>
+                        <span id="internet-status" class="state">–</span>
                     </div>
-                    <span id="internet-status" class="status-badge">--</span>
-                </div>
+                    <ul class="list" id="network-list"><li>Chargement…</li></ul>
+                </section>
 
-                <div id="network-list" class="data-list">
-                    Chargement...
-                </div>
-            </article>
-
-
-            <article class="panel" id="services">
-                <div class="panel-heading">
-                    <div>
-                        <h2>Services système</h2>
-                        <p>État des services surveillés</p>
+                <section class="block" id="services">
+                    <div class="block-head">
+                        <h2>Services</h2>
+                        <span id="service-count" class="count">–</span>
                     </div>
-                    <span id="service-count" class="count-badge">--</span>
-                </div>
-
-                <div id="service-list" class="data-list">
-                    Chargement...
-                </div>
-            </article>
-
-        </section>
-
-
-        <section class="panel" id="processes">
-            <div class="panel-heading">
-                <div>
-                    <h2>Processus principaux</h2>
-                    <p>Les cinq processus utilisant le plus de mémoire</p>
-                </div>
+                    <ul class="list" id="service-list"><li>Chargement…</li></ul>
+                </section>
             </div>
 
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Processus</th>
-                            <th>PID</th>
-                            <th>Utilisateur</th>
-                            <th>CPU</th>
-                            <th>Mémoire</th>
-                            <th>État</th>
-                        </tr>
-                    </thead>
+        </div>
 
-                    <tbody id="process-table">
-                        <tr>
-                            <td colspan="6">Chargement...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-
-        <section class="panel alerts-panel" id="alerts">
-            <div class="panel-heading">
-                <div>
-                    <h2>Alertes de sécurité et système</h2>
-                    <p>Anomalies détectées par SENTINELLE</p>
-                </div>
-                <span id="alert-count" class="count-badge">0</span>
-            </div>
-
-            <div id="alert-list" class="data-list">
-                Chargement...
-            </div>
-        </section>
-
-
-        <footer>
-            SENTINELLE v1.0.0 · Supervision système et réseau
-        </footer>
+        <footer>Sentinelle 1.0.0, supervision système et réseau</footer>
 
     </main>
 
